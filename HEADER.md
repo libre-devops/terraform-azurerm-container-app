@@ -30,7 +30,7 @@ by default, flexible when it matters. Deploys into a
 ```hcl
 module "container_app" {
   source  = "libre-devops/container-app/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids["rg-ldo-uks-dev-001"]
   location          = "uksouth"
@@ -63,6 +63,15 @@ That entry runs nginx behind a public ingress FQDN. Every knob is an explicit ov
 - **The full template.** Multiple containers plus run-to-completion init containers, cpu/memory,
   env, volume mounts, and liveness/readiness/startup probes; ingress with CORS and IP
   restrictions; dapr; and identity for pulling images or reaching Azure services.
+
+## Upgrading from 4.x
+
+This release needs azurerm `>= 5.0.0, < 6.0.0`. azurerm 5 registers no resource providers by
+default, so the calling stack's provider block should list what it needs, for example
+`resource_providers_to_register = ["Microsoft.App"]`.
+
+No input changes: the container app arguments azurerm 5 removed (the probes'
+`termination_grace_period_seconds`) were never exposed by this module.
 
 ## Examples
 
