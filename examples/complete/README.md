@@ -89,8 +89,6 @@ module "container_app" {
     (local.ca_name) = {
       container_app_environment_id = module.container_app_environment.container_app_environment_ids[local.cae_name]
 
-      identity = { type = "SystemAssigned" }
-
       secrets = [
         { name = "greeting", value = "hello-from-container-apps" }
       ]

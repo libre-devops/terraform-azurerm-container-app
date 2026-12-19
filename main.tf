@@ -1,5 +1,13 @@
 locals {
   rg = provider::azurerm::parse_resource_id(var.resource_group_id)
+
+  # System-assigned unless the caller says otherwise: identity = { type = "None" } opts out.
+  identities = {
+    for k, a in var.container_apps : k => (
+      a.identity == null ? { type = "SystemAssigned", identity_ids = tolist(null) } :
+      a.identity.type == "None" ? null : a.identity
+    )
+  }
 }
 
 resource "azurerm_container_app" "this" {
@@ -15,7 +23,7 @@ resource "azurerm_container_app" "this" {
   max_inactive_revisions       = each.value.max_inactive_revisions
 
   dynamic "identity" {
-    for_each = each.value.identity != null ? [each.value.identity] : []
+    for_each = local.identities[each.key] == null ? [] : [local.identities[each.key]]
 
     content {
       type         = identity.value.type

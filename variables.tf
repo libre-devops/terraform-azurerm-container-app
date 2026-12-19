@@ -10,7 +10,8 @@ variable "container_apps" {
     target_port to expose the app; external_enabled true gives a public FQDN, false keeps it
     internal to the environment. SECRETS: define secrets (from a value or a Key Vault reference)
     and reference them from container env with secret_name, or from a registry with
-    password_secret_name.
+    password_secret_name. IDENTITY: unset means SystemAssigned; { type = "None" } leaves the app
+    with no identity; UserAssigned and "SystemAssigned, UserAssigned" take identity_ids.
   DESC
   type = map(object({
     container_app_environment_id = string
@@ -18,6 +19,7 @@ variable "container_apps" {
     workload_profile_name        = optional(string)
     max_inactive_revisions       = optional(number)
 
+    # Identity. Unset means SystemAssigned; type "None" means no identity.
     identity = optional(object({
       type         = string
       identity_ids = optional(list(string))
@@ -226,6 +228,23 @@ variable "container_apps" {
   validation {
     condition     = alltrue([for a in values(var.container_apps) : length(a.template.containers) > 0])
     error_message = "Each container app needs at least one container in its template."
+  }
+
+  validation {
+    condition = alltrue([
+      for a in values(var.container_apps) :
+      a.identity == null || contains(["None", "SystemAssigned", "UserAssigned", "SystemAssigned, UserAssigned"], try(a.identity.type, ""))
+    ])
+    error_message = "identity.type must be None, SystemAssigned, UserAssigned or \"SystemAssigned, UserAssigned\" (leave identity unset for SystemAssigned)."
+  }
+
+  validation {
+    condition = alltrue([
+      for a in values(var.container_apps) : a.identity == null ? true : (
+        strcontains(try(a.identity.type, ""), "UserAssigned") ? length(coalesce(try(a.identity.identity_ids, null), [])) > 0 : length(coalesce(try(a.identity.identity_ids, null), [])) == 0
+      )
+    ])
+    error_message = "identity_ids is required for a UserAssigned identity type and not allowed for None or SystemAssigned."
   }
 }
 

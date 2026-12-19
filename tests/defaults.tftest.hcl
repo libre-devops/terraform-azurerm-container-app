@@ -112,6 +112,89 @@ run "full_surface" {
   }
 }
 
+run "identity_unset_gives_system_assigned" {
+  command = plan
+
+  variables {
+    container_apps = {
+      "ca-ldo-uks-tst-005" = {
+        container_app_environment_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-001/providers/Microsoft.App/managedEnvironments/cae-mock"
+        template = {
+          containers = [{ name = "web", image = "nginx", cpu = 0.25, memory = "0.5Gi" }]
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = azurerm_container_app.this["ca-ldo-uks-tst-005"].identity[0].type == "SystemAssigned"
+    error_message = "An unset identity should give the app a SystemAssigned identity."
+  }
+}
+
+run "identity_none_gives_no_identity_block" {
+  command = plan
+
+  variables {
+    container_apps = {
+      "ca-ldo-uks-tst-005" = {
+        container_app_environment_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-001/providers/Microsoft.App/managedEnvironments/cae-mock"
+        identity                     = { type = "None" }
+        template = {
+          containers = [{ name = "web", image = "nginx", cpu = 0.25, memory = "0.5Gi" }]
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = length(azurerm_container_app.this["ca-ldo-uks-tst-005"].identity) == 0
+    error_message = "identity = { type = \"None\" } should leave the app with no identity block."
+  }
+}
+
+run "user_assigned_identity_passes_through" {
+  command = plan
+
+  variables {
+    container_apps = {
+      "ca-ldo-uks-tst-005" = {
+        container_app_environment_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-001/providers/Microsoft.App/managedEnvironments/cae-mock"
+        identity = {
+          type         = "SystemAssigned, UserAssigned"
+          identity_ids = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-001/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-ldo-uks-tst-001"]
+        }
+        template = {
+          containers = [{ name = "web", image = "nginx", cpu = 0.25, memory = "0.5Gi" }]
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = azurerm_container_app.this["ca-ldo-uks-tst-005"].identity[0].type == "SystemAssigned, UserAssigned" && length(azurerm_container_app.this["ca-ldo-uks-tst-005"].identity[0].identity_ids) == 1
+    error_message = "A combined identity type and its identity_ids should pass through."
+  }
+}
+
+run "rejects_user_assigned_without_identity_ids" {
+  command = plan
+
+  variables {
+    container_apps = {
+      "ca-ldo-uks-tst-005" = {
+        container_app_environment_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-001/providers/Microsoft.App/managedEnvironments/cae-mock"
+        identity                     = { type = "UserAssigned" }
+        template = {
+          containers = [{ name = "web", image = "nginx", cpu = 0.25, memory = "0.5Gi" }]
+        }
+      }
+    }
+  }
+
+  expect_failures = [var.container_apps]
+}
+
 run "rejects_bad_revision_mode" {
   command = plan
 

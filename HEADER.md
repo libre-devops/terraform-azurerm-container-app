@@ -14,8 +14,7 @@
 
 # Terraform Azure Container App
 
-Terraform module for Azure Container Apps, in the Libre DevOps style: fast to get going, secure
-by default, flexible when it matters. Deploys into a
+Azure Container Apps as a map, with revisions, ingress, secrets, scaling and dapr, deployed into a
 `libre-devops/container-app-environment/azurerm` managed environment.
 
 [![CI](https://github.com/libre-devops/terraform-azurerm-container-app/actions/workflows/ci.yml/badge.svg)](https://github.com/libre-devops/terraform-azurerm-container-app/actions/workflows/ci.yml)
@@ -62,7 +61,32 @@ That entry runs nginx behind a public ingress FQDN. Every knob is an explicit ov
   custom (KEDA) scale rules; the module wires the azure-queue rule's required authentication.
 - **The full template.** Multiple containers plus run-to-completion init containers, cpu/memory,
   env, volume mounts, and liveness/readiness/startup probes; ingress with CORS and IP
-  restrictions; dapr; and identity for pulling images or reaching Azure services.
+  restrictions; and dapr.
+- **A system identity by default.** Every app gets a system-assigned managed identity, for pulling
+  images or reaching Azure services, unless `identity` is set: `{ type = "None" }` for none, or
+  `UserAssigned` and `"SystemAssigned, UserAssigned"` with `identity_ids`.
+  `identity_principal_ids` maps each app to its system-assigned principal id.
+
+## Upgrading from 5.0.x to 5.1.0
+
+**System-assigned identity.** Every container app now gets a system-assigned managed identity
+unless `identity` is set. An existing app that had no identity gets an in-place update that adds
+one on the next apply; the app is not replaced. To keep an app without one, set
+`identity = { type = "None" }` on it:
+
+```hcl
+container_apps = {
+  "ca-ldo-uks-prd-001" = {
+    identity = { type = "None" }
+    # ...
+  }
+}
+```
+
+An app that already sets `identity` plans as it did on 5.0.x. 5.1.0 also checks at plan time what
+the provider or Azure refused at apply: `identity.type` must be `None`, `SystemAssigned`,
+`UserAssigned` or `"SystemAssigned, UserAssigned"`, and `identity_ids` is required for a
+`UserAssigned` type and not allowed for the others.
 
 ## Upgrading from 4.x
 
