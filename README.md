@@ -105,6 +105,23 @@ No input changes: the container app arguments azurerm 5 removed (the probes'
   a liveness probe, an http scale rule with min/max replicas, ingress CORS, and a system-assigned
   identity, on an environment wired to a Log Analytics workspace.
 
+## Terraform policy
+
+[`policies`](./policies) holds [Terraform policies](https://developer.hashicorp.com/terraform/policy) for
+the resources this module manages. In an HCP Terraform or Terraform Enterprise policy set they check
+every plan, whichever module or resource block a resource comes from.
+
+| Policy | Resource | What it asks for |
+|--------|----------|------------------|
+| `https_only` | `azurerm_container_app` | Set `allow_insecure_connections` to false in ingress, or leave it out, so that plain HTTP requests are redirected to HTTPS. |
+
+They warn and never stop a run, and the module works the same without them. To use them, copy the
+folder at a release tag into the repository behind your policy set, and raise `enforcement_level` on
+the ones that should stop a run. They need Terraform 1.17 or later. `just policy` checks them with
+[`tfpolicy`](https://developer.hashicorp.com/terraform/policy/install), and the
+[Terraform policy standards](https://libredevops.org/docs/documents/terraform-policy-standards) say how
+they are written.
+
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
 
